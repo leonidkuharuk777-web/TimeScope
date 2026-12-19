@@ -1,0 +1,77 @@
+name: Build TimeScope APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reconstruct and verify source archive
+        shell: bash
+        run: |
+          cat bundle/part1.b64 bundle/part2.b64 bundle/part3.b64 bundle/part4.b64 bundle/part5.b64 bundle/part6a.b64 bundle/part6b.b64 bundle/part7.b64 > /tmp/timescope.zip.b64
+          test "$(wc -c < /tmp/timescope.zip.b64 | tr -d ' ')" = "36584"
+          base64 --decode /tmp/timescope.zip.b64 > /tmp/timescope.zip
+          unzip -t /tmp/timescope.zip
+          rm -rf /tmp/timescope-source
+          mkdir -p /tmp/timescope-source
+          unzip -q /tmp/timescope.zip -d /tmp/timescope-source
+          test -f /tmp/timescope-source/TimeScope/settings.gradle
+          rm -rf TimeScope
+          cp -a /tmp/timescope-source/TimeScope ./TimeScope
+
+      - name: Commit unpacked Android project to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TimeScope
+          git commit -m "Add unpacked TimeScope Android project" || echo "Source files already committed"
+          git push
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run source checks
+        working-directory: TimeScope
+        run: |
+          python3 tools/verify_project.py
+          mkdir -p /tmp/timescope-smoke
+          javac -Xlint:all -d /tmp/timescope-smoke app/src/main/java/com/timescope/app/UsageFormat.java qa/UsageFormatSmokeTest.java
+          java -cp /tmp/timescope-smoke com.timescope.app.UsageFormatSmokeTest
+
+      - name: Build debug APK
+        working-directory: TimeScope
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeScope-debug-apk
+          path: TimeScope/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
