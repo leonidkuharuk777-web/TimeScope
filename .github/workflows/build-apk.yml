@@ -20,7 +20,7 @@ jobs:
       - name: Reconstruct and verify source archive
         shell: bash
         run: |
-          cat bundle/part1.b64 bundle/part2.b64 bundle/part3.b64 bundle/part4.b64 bundle/part5.b64 bundle/part6a.b64 bundle/part6b.b64 bundle/part7.b64 > /tmp/timescope.zip.b64
+          cat bundle/part1.b64 bundle/part2.b64 bundle/part3_1.b64 bundle/part3_2.b64 bundle/part3_3.b64 bundle/part3_4.b64 bundle/part3_5.b64 bundle/part4.b64 bundle/part5.b64 bundle/part6a.b64 bundle/part6b.b64 bundle/part7.b64 > /tmp/timescope.zip.b64
           test "$(wc -c < /tmp/timescope.zip.b64 | tr -d ' ')" = "36584"
           base64 --decode /tmp/timescope.zip.b64 > /tmp/timescope.zip
           unzip -t /tmp/timescope.zip
